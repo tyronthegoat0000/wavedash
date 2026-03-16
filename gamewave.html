@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Forest Wave - Emerald Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap');
+
+        :root {
+            --forest-deep: #011401;
+            --emerald: #10b981;
+            --moss: #064e3b;
+            --glow: rgba(16, 185, 129, 0.5);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: var(--forest-deep);
+            font-family: 'Outfit', sans-serif;
+            color: #ecfdf5;
+            user-select: none;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at 50% 50%, #082f25 0%, #011401 100%);
+        }
+
+        canvas { display: block; }
+
+        .glass-panel {
+            background: rgba(4, 30, 20, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 28px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+        }
+
+        .btn-premium {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+        .btn-premium:hover {
+            background: rgba(16, 185, 129, 0.2);
+            border-color: var(--emerald);
+            transform: translateY(-2px);
+        }
+        .btn-premium:active { transform: translateY(0); }
+
+        .active-diff {
+            background: var(--emerald) !important;
+            color: #011401 !important;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .hidden { display: none !important; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.8; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+        }
+        .animate-pulse-slow { animation: pulse 3s infinite ease-in-out; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Main Menu -->
+    <div id="main-menu" class="absolute inset-0 flex items-center justify-center z-10 p-6">
+        <div class="glass-panel p-10 w-full max-w-md text-center">
+            <div class="mb-2">
+                <span class="px-3 py-1 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold tracking-[0.2em] rounded-full uppercase">Vector Version 2.0</span>
+            </div>
+            <h1 class="text-6xl font-black mb-2 text-transparent bg-clip-text bg-gradient-to-b from-emerald-300 to-emerald-600 italic tracking-tighter">FOREST WAVE</h1>
+            <p class="text-emerald-500/50 mb-10 text-sm font-medium tracking-wide">Hold to ascend • Release to descend</p>
+            
+            <div class="grid grid-cols-3 gap-3 mb-8">
+                <button onclick="setDifficulty('easy')" id="btn-easy" class="btn-premium py-4 rounded-2xl text-xs font-bold uppercase tracking-widest">Slow</button>
+                <button onclick="setDifficulty('normal')" id="btn-normal" class="btn-premium py-4 rounded-2xl text-xs font-bold uppercase tracking-widest active-diff">Fast</button>
+                <button onclick="setDifficulty('hard')" id="btn-hard" class="btn-premium py-4 rounded-2xl text-xs font-bold uppercase tracking-widest">Extreme</button>
+            </div>
+
+            <button id="start-btn" class="w-full py-6 rounded-3xl bg-emerald-500 text-emerald-950 font-black text-2xl shadow-[0_10px_30px_rgba(16,185,129,0.3)] hover:brightness-110 active:scale-[0.98] transition-all uppercase tracking-tight">
+                Initiate Link
+            </button>
+            
+            <div class="mt-8 pt-8 border-t border-emerald-500/10 flex justify-between">
+                <div class="text-left">
+                    <p class="text-[10px] text-emerald-500/40 uppercase font-bold tracking-widest">Peak Depth</p>
+                    <p class="text-xl font-black text-emerald-100"><span id="high-score">0</span>m</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-[10px] text-emerald-500/40 uppercase font-bold tracking-widest">Spore Bank</p>
+                    <p class="text-xl font-black text-emerald-100"><span id="total-coins">0</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="absolute inset-x-0 top-0 pointer-events-none hidden p-6 flex justify-between items-start">
+        <div class="flex flex-col gap-1">
+            <p class="text-[10px] text-emerald-500/60 font-black uppercase tracking-widest">Current Depth</p>
+            <span id="score-text" class="text-3xl font-black text-emerald-50) drop-shadow-md">0m</span>
+        </div>
+        <div class="glass-panel px-5 py-3 flex items-center gap-3 border-emerald-500/20">
+            <div class="w-3 h-3 rounded-full bg-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.6)]"></div>
+            <span id="coin-text" class="text-xl font-black text-white">0</span>
+        </div>
+    </div>
+
+    <!-- Death Screen -->
+    <div id="death-screen" class="absolute inset-0 flex items-center justify-center z-20 hidden bg-black/80 backdrop-blur-xl p-6">
+        <div class="text-center max-w-xs w-full">
+            <div class="w-20 h-20 bg-red-500/20 border border-red-500/50 rounded-full flex items-center justify-center mx-auto mb-6">
+                <div class="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+            <h2 class="text-xl font-bold text-red-400 uppercase tracking-[0.3em] mb-2">System Failure</h2>
+            <div id="crash-percent" class="text-7xl font-black mb-10 text-white tracking-tighter">0m</div>
+            <button id="retry-btn" class="w-full py-5 rounded-2xl bg-white text-black font-black text-xl mb-4 hover:bg-emerald-400 transition-colors">REBOOT</button>
+            <button id="menu-btn" class="w-full py-2 text-emerald-500/60 text-xs font-bold uppercase tracking-widest">Return to Base</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const hud = document.getElementById('hud');
+    const mainMenu = document.getElementById('main-menu');
+    const deathScreen = document.getElementById('death-screen');
+    const scoreText = document.getElementById('score-text');
+    const coinText = document.getElementById('coin-text');
+    const crashPercent = document.getElementById('crash-percent');
+    
+    let gameState = 'MENU';
+    let score = 0;
+    let coins = 0;
+    let totalCoins = parseInt(localStorage.getItem('forestWaveCoins')) || 0;
+    let highScore = parseInt(localStorage.getItem('forestWaveHighScore')) || 0;
+    
+    document.getElementById('high-score').innerText = highScore;
+    document.getElementById('total-coins').innerText = totalCoins;
+
+    let width, height;
+    let lastTime = 0;
+    let difficulty = 'normal';
+
+    const settings = {
+        easy: { speed: 6, vSpeed: 5, spawnRate: 1400 },
+        normal: { speed: 9, vSpeed: 8, spawnRate: 1000 },
+        hard: { speed: 13, vSpeed: 12, spawnRate: 750 }
+    };
+
+    let player = {
+        x: 0, y: 0,
+        size: 16,
+        isPressing: false,
+        trail: []
+    };
+
+    let obstacles = [];
+    let particles = [];
+    let backgroundFoliage = [];
+    let nextObstacleTime = 0;
+
+    function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        player.x = width * 0.25;
+        player.y = height / 2;
+        initFoliage();
+    }
+
+    function initFoliage() {
+        backgroundFoliage = [];
+        for (let i = 0; i < 40; i++) {
+            backgroundFoliage.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                size: Math.random() * 3 + 1,
+                speed: Math.random() * 0.3 + 0.1,
+                opacity: Math.random() * 0.2 + 0.05
+            });
+        }
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Input logic
+    const setPress = (val) => { if (gameState === 'PLAYING') player.isPressing = val; };
+    window.addEventListener('keydown', (e) => { if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { if (gameState !== 'PLAYING' && e.code === 'Space') startGame(); setPress(true); } });
+    window.addEventListener('keyup', (e) => { if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) setPress(false); });
+    window.addEventListener('mousedown', () => setPress(true));
+    window.addEventListener('mouseup', () => setPress(false));
+    window.addEventListener('touchstart', (e) => { if (gameState === 'PLAYING') e.preventDefault(); setPress(true); }, { passive: false });
+    window.addEventListener('touchend', (e) => { if (gameState === 'PLAYING') e.preventDefault(); setPress(false); }, { passive: false });
+
+    document.getElementById('start-btn').onclick = startGame;
+    document.getElementById('retry-btn').onclick = startGame;
+    document.getElementById('menu-btn').onclick = showMenu;
+
+    function setDifficulty(d) {
+        difficulty = d;
+        document.querySelectorAll('.difficulty-btn').forEach(btn => btn.classList.remove('active-diff'));
+        document.getElementById(`btn-${d}`).classList.add('active-diff');
+    }
+
+    function startGame() {
+        gameState = 'PLAYING';
+        score = 0; coins = 0; obstacles = []; particles = [];
+        player.y = height / 2;
+        player.trail = [{ x: player.x, y: player.y }];
+        player.isPressing = false;
+        mainMenu.classList.add('hidden');
+        deathScreen.classList.add('hidden');
+        hud.classList.remove('hidden');
+        nextObstacleTime = Date.now() + 500;
+        coinText.innerText = '0';
+    }
+
+    function showMenu() {
+        gameState = 'MENU';
+        mainMenu.classList.remove('hidden');
+        deathScreen.classList.add('hidden');
+        hud.classList.add('hidden');
+        document.getElementById('high-score').innerText = highScore;
+        document.getElementById('total-coins').innerText = totalCoins;
+    }
+
+    function die() {
+        if (gameState === 'DEAD') return;
+        gameState = 'DEAD';
+        deathScreen.classList.remove('hidden');
+        crashPercent.innerText = Math.floor(score) + 'm';
+        if (score > highScore) { highScore = Math.floor(score); localStorage.setItem('forestWaveHighScore', highScore); }
+        totalCoins += coins; localStorage.setItem('forestWaveCoins', totalCoins);
+        for(let i=0; i<30; i++) {
+            particles.push({
+                x: player.x, y: player.y,
+                vx: (Math.random() - 0.5) * 15, vy: (Math.random() - 0.5) * 15,
+                size: Math.random() * 4 + 2, life: 1, color: '#10b981'
+            });
+        }
+    }
+
+    function spawnObstacle() {
+        const s = settings[difficulty];
+        const gap = Math.max(150, height * 0.28);
+        const type = Math.random();
+        if (type < 0.75) {
+            const gapY = Math.random() * (height - gap - 120) + 60;
+            obstacles.push({ type: 'ROOT', x: width + 100, y: gapY, gap: gap, width: 70, seeds: Math.random() });
+        } else if (type < 0.9) {
+            obstacles.push({ type: 'THORN', x: width + 100, y: Math.random() * (height - 120) + 60, size: 32, rotation: 0 });
+        } else {
+            obstacles.push({ type: 'SPORE', x: width + 100, y: Math.random() * (height - 120) + 60, size: 14, collected: false, offset: 0 });
+        }
+    }
+
+    function update(dt) {
+        const s = settings[difficulty];
+        const step = dt / 16.66;
+        if (gameState === 'PLAYING') {
+            const direction = player.isPressing ? -1 : 1;
+            player.y += (direction * s.vSpeed) * step;
+            if (player.y < 0 || player.y > height) die();
+            score += 0.15 * step;
+            scoreText.innerText = Math.floor(score) + 'm';
+            if (Date.now() > nextObstacleTime) { spawnObstacle(); nextObstacleTime = Date.now() + s.spawnRate; }
+            player.trail.forEach(p => p.x -= s.speed * step);
+            player.trail.push({ x: player.x, y: player.y });
+            if (player.trail.length > 80) player.trail.shift();
+        }
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            let obs = obstacles[i];
+            obs.x -= s.speed * step;
+            if (gameState === 'PLAYING') {
+                if (obs.type === 'ROOT') {
+                    if (player.x + 8 > obs.x && player.x - 8 < obs.x + obs.width) {
+                        if (player.y - 8 < obs.y || player.y + 8 > obs.y + obs.gap) die();
+                    }
+                } else if (obs.type === 'THORN') {
+                    obs.rotation += 0.25 * step;
+                    if (Math.hypot(player.x - obs.x, player.y - obs.y) < obs.size + 10) die();
+                } else if (obs.type === 'SPORE' && !obs.collected) {
+                    obs.offset += 0.1 * step;
+                    if (Math.hypot(player.x - obs.x, player.y - obs.y) < obs.size + 20) {
+                        obs.collected = true; coins++; coinText.innerText = coins;
+                        for(let j=0; j<10; j++) particles.push({ x: obs.x, y: obs.y, vx: (Math.random()-0.5)*10, vy: (Math.random()-0.5)*10, size: 2, life: 1, color: '#fbbf24' });
+                    }
+                }
+            }
+            if (obs.x < -200) obstacles.splice(i, 1);
+        }
+        backgroundFoliage.forEach(f => { f.x -= f.speed * s.speed * 0.4 * step; if (f.x < -20) f.x = width + 20; });
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i]; p.x += p.vx * step; p.y += p.vy * step; p.life -= 0.04 * step;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+    }
+
+    function draw() {
+        ctx.fillStyle = '#011401';
+        ctx.fillRect(0, 0, width, height);
+
+        backgroundFoliage.forEach(f => {
+            ctx.fillStyle = `rgba(16, 185, 129, ${f.opacity})`;
+            ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // TRAIL
+        if (player.trail.length > 1) {
+            ctx.shadowBlur = 10; ctx.shadowColor = 'rgba(16, 185, 129, 0.5)';
+            ctx.beginPath(); ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(16, 185, 129, 0.3)';
+            ctx.lineCap = ctx.lineJoin = 'round';
+            ctx.moveTo(player.trail[0].x, player.trail[0].y);
+            for (let i = 1; i < player.trail.length; i++) ctx.lineTo(player.trail[i].x, player.trail[i].y);
+            ctx.stroke();
+            ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        // PLAYER (Advanced Texturing)
+        if (gameState !== 'DEAD') {
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.isPressing ? -Math.PI/4 : Math.PI/4);
+            // Outer Body
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-14, -12); ctx.lineTo(-14, 12); ctx.closePath(); ctx.fill();
+            // Glass Cockpit
+            ctx.fillStyle = '#34d399';
+            ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-4, -6); ctx.lineTo(-4, 6); ctx.closePath(); ctx.fill();
+            // Engine Glow
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.arc(-12, 0, 4, 0, Math.PI*2); ctx.fill();
+            ctx.restore();
+        }
+
+        // OBSTACLES (Better Textures)
+        obstacles.forEach(obs => {
+            if (obs.type === 'ROOT') {
+                // Main Root Body
+                const grad = ctx.createLinearGradient(obs.x, 0, obs.x + obs.width, 0);
+                grad.addColorStop(0, '#022c1d'); grad.addColorStop(0.5, '#064e3b'); grad.addColorStop(1, '#022c1d');
+                ctx.fillStyle = grad;
+                ctx.fillRect(obs.x, 0, obs.width, obs.y);
+                ctx.fillRect(obs.x, obs.y + obs.gap, obs.width, height);
+                // Vine detail
+                ctx.strokeStyle = '#047857'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(obs.x + 10, 0); ctx.lineTo(obs.x + 40, obs.y); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(obs.x + 50, obs.y+obs.gap); ctx.lineTo(obs.x + 20, height); ctx.stroke();
+                // Glowing Edge
+                ctx.fillStyle = '#10b981'; ctx.globalAlpha = 0.6;
+                ctx.fillRect(obs.x, obs.y - 4, obs.width, 4);
+                ctx.fillRect(obs.x, obs.y + obs.gap, obs.width, 4);
+                ctx.globalAlpha = 1;
+            } else if (obs.type === 'THORN') {
+                ctx.save(); ctx.translate(obs.x, obs.y); ctx.rotate(obs.rotation);
+                ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3; ctx.beginPath();
+                for(let j=0; j<12; j++) {
+                    const a = (j/12)*Math.PI*2;
+                    const r = j%2 === 0 ? obs.size : obs.size * 0.4;
+                    ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r);
+                }
+                ctx.closePath(); ctx.stroke();
+                ctx.fillStyle = '#450a0a'; ctx.fill();
+                ctx.restore();
+            } else if (obs.type === 'SPORE' && !obs.collected) {
+                const sPulse = obs.size + Math.sin(obs.offset) * 3;
+                ctx.shadowBlur = 20; ctx.shadowColor = '#fbbf24';
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath(); ctx.arc(obs.x, obs.y, sPulse, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.beginPath(); ctx.arc(obs.x - 2, obs.y - 2, sPulse*0.4, 0, Math.PI*2); ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        });
+
+        particles.forEach(p => {
+            ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+    }
+
+    function loop(time) {
+        const dt = time - lastTime;
+        lastTime = time;
+        update(Math.min(dt, 32) || 16);
+        draw();
+        requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+
